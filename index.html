@@ -108,21 +108,40 @@
         }
 
         .no-scrollbar::-webkit-scrollbar { display: none; }
+        
+        @keyframes pulse-ring {
+            0% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.6); }
+            70% { box-shadow: 0 0 0 10px rgba(251, 191, 36, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0); }
+        }
+        .music-pulse {
+            animation: pulse-ring 2s infinite;
+        }
     </style>
 </head>
 <body class="bg-pattern flex flex-col items-center justify-between min-h-screen relative text-slate-100">
 
-    <header class="w-full py-3 px-4 bg-gradient-to-r from-indigo-950 via-slate-900 to-indigo-950 text-amber-300 text-center shadow-lg z-20 border-b border-amber-400/40">
-        <p class="text-xs sm:text-sm font-semibold tracking-wide">
+   
+    <header class="w-full py-3 px-4 bg-gradient-to-r from-indigo-950 via-slate-900 to-indigo-950 text-amber-300 text-center shadow-lg z-20 border-b border-amber-400/40 relative">
+        <p class="text-xs sm:text-sm font-semibold tracking-wide pr-10 sm:pr-0">
             🎆 සාමය, සතුට, සෞභාග්‍යය පිරි සුබ නව වසරක් වේවා 2027! 🥂
         </p>
     </header>
 
+    
+    <button id="music-toggle" onclick="toggleMusic(event)" title="සංගීතය On / Off"
+        class="fixed top-14 right-4 z-40 bg-slate-900/90 hover:bg-slate-800 border border-amber-400/60 text-amber-300 px-3 py-2 rounded-full shadow-lg flex items-center gap-2 text-xs font-bold transition-all cursor-pointer backdrop-blur-md music-pulse">
+        <span id="music-icon" class="text-base">🎵</span>
+        <span id="music-label" class="hidden sm:inline">Play Music</span>
+    </button>
+
+  
     <div class="hidden sm:flex justify-between w-full max-w-4xl px-8 absolute top-16 pointer-events-none z-10">
         <div class="sway text-5xl drop-shadow-[0_0_15px_rgba(251,191,36,0.6)]" style="animation-delay: 0s;">🎆</div>
         <div class="sway text-5xl drop-shadow-[0_0_15px_rgba(251,191,36,0.6)]" style="animation-delay: 0.7s;">🎇</div>
     </div>
 
+ 
     <main class="flex-grow flex items-center justify-center w-full px-4 py-8 z-20">
         <div class="glass-card w-full max-w-md rounded-3xl p-6 sm:p-10 border border-amber-400/40 relative overflow-hidden">
             
@@ -155,6 +174,7 @@
                 </p>
             </div>
 
+           
             <div id="step-1" class="text-center">
                 <button onclick="showChoices()" 
                     class="w-full py-4 px-6 bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 hover:from-amber-400 hover:to-yellow-300 active:scale-95 text-slate-950 font-black text-lg rounded-2xl shadow-lg shadow-amber-500/25 transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer border border-yellow-200">
@@ -163,6 +183,7 @@
                 </button>
             </div>
 
+          
             <div id="step-2" class="hidden text-center pop-in">
                 <p class="text-sm font-bold text-amber-300 uppercase tracking-wider mb-4">
                     ඔබේ පිළිතුර තෝරන්න
@@ -181,6 +202,7 @@
                 </div>
             </div>
 
+            
             <div id="step-3" class="hidden pop-in">
                 <div id="result-box" class="bg-slate-900/90 border border-amber-400/50 rounded-2xl p-5 text-center shadow-inner mb-5">
                     <div id="result-badge" class="inline-block px-3 py-1 rounded-full text-xs font-bold mb-2 bg-amber-500/20 text-amber-300">
@@ -201,6 +223,7 @@
         </div>
     </main>
 
+    
     <div id="passcode-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden items-center justify-center z-50 px-4">
         <div class="bg-slate-900 rounded-2xl p-6 w-full max-w-xs border border-amber-400/50 shadow-2xl pop-in text-center text-slate-100">
             <h3 class="text-lg font-bold text-amber-300 mb-2">Admin Access</h3>
@@ -215,6 +238,7 @@
         </div>
     </div>
 
+    
     <div id="admin-panel" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden items-center justify-center z-50 px-4">
         <div class="bg-slate-900 rounded-2xl p-6 w-full max-w-xs border border-amber-400/50 shadow-2xl pop-in text-center text-slate-100">
             <div class="text-3xl mb-2">📊</div>
@@ -232,6 +256,10 @@
         </div>
     </div>
 
+    
+    <div id="toast" class="fixed bottom-16 left-1/2 transform -translate-x-1/2 bg-slate-900/95 text-amber-300 border border-amber-400/40 px-4 py-2 rounded-full text-xs font-bold shadow-xl opacity-0 pointer-events-none transition-opacity duration-300 z-50"></div>
+
+  
     <footer class="w-full py-4 text-center z-20">
         <button ondblclick="openPasscodeModal()" title="Double click for Admin" 
             class="text-xs sm:text-sm font-bold text-amber-200/70 hover:text-amber-300 tracking-wider cursor-pointer select-none transition-colors">
@@ -240,10 +268,133 @@
     </footer>
 
     <script>
+        
         let views = localStorage.getItem('newyear_page_views');
         views = views ? parseInt(views, 10) + 1 : 1;
         localStorage.setItem('newyear_page_views', views);
 
+       
+        let isMusicPlaying = false;
+        let musicLoop = null;
+        let bgSynth = null;
+        let musicInitialized = false;
+
+      
+        const auldLangSyne = [
+            { note: "C4", dur: "4n", time: 0 },
+            { note: "F4", dur: "4n.", time: 0.5 }, { note: "F4", dur: "8n", time: 1.25 },
+            { note: "F4", dur: "4n", time: 1.5 }, { note: "A4", dur: "4n", time: 2.0 },
+            { note: "G4", dur: "4n.", time: 2.5 }, { note: "F4", dur: "8n", time: 3.25 },
+            { note: "G4", dur: "4n", time: 3.5 }, { note: "A4", dur: "4n", time: 4.0 },
+            { note: "F4", dur: "4n.", time: 4.5 }, { note: "F4", dur: "8n", time: 5.25 },
+            { note: "A4", dur: "4n", time: 5.5 }, { note: "C5", dur: "4n", time: 6.0 },
+            { note: "D5", dur: "2n", time: 6.5 },
+            
+            { note: "D5", dur: "4n", time: 7.5 },
+            { note: "C5", dur: "4n.", time: 8.0 }, { note: "A4", dur: "8n", time: 8.75 },
+            { note: "A4", dur: "4n", time: 9.0 }, { note: "F4", dur: "4n", time: 9.5 },
+            { note: "G4", dur: "4n.", time: 10.0 }, { note: "F4", dur: "8n", time: 10.75 },
+            { note: "G4", dur: "4n", time: 11.0 }, { note: "A4", dur: "8n", time: 11.5 }, { note: "G4", dur: "8n", time: 11.75 },
+            { note: "F4", dur: "4n.", time: 12.0 }, { note: "D4", dur: "8n", time: 12.75 },
+            { note: "D4", dur: "4n", time: 13.0 }, { note: "C4", dur: "4n", time: 13.5 },
+            { note: "F4", dur: "2n", time: 14.0 }
+        ];
+
+        function updateMusicButton() {
+            const btn = document.getElementById('music-toggle');
+            const icon = document.getElementById('music-icon');
+            const label = document.getElementById('music-label');
+            if (isMusicPlaying) {
+                icon.innerText = "🔊";
+                label.innerText = "Music On";
+                btn.classList.remove('music-pulse');
+                btn.classList.add('border-emerald-400/70', 'text-emerald-300');
+                btn.classList.remove('border-amber-400/60', 'text-amber-300');
+            } else {
+                icon.innerText = "🔇";
+                label.innerText = "Play Music";
+                btn.classList.add('music-pulse');
+                btn.classList.remove('border-emerald-400/70', 'text-emerald-300');
+                btn.classList.add('border-amber-400/60', 'text-amber-300');
+            }
+        }
+
+        async function startNewYearSong() {
+            try {
+                if (typeof Tone === 'undefined') return;
+                await Tone.start();
+
+                if (!musicInitialized) {
+                    const reverb = new Tone.Reverb(2.5).toDestination();
+                    reverb.wet.value = 0.4;
+
+                    bgSynth = new Tone.PolySynth(Tone.Synth, {
+                        oscillator: { type: "triangle" },
+                        envelope: {
+                            attack: 0.05,
+                            decay: 0.3,
+                            sustain: 0.4,
+                            release: 1.2
+                        }
+                    }).connect(reverb);
+                    bgSynth.volume.value = -14;
+
+                    const part = new Tone.Part((time, value) => {
+                        bgSynth.triggerAttackRelease(value.note, value.dur, time);
+                    }, auldLangSyne);
+
+                    part.loop = true;
+                    part.loopEnd = 15.5;
+                    part.start(0);
+                    musicLoop = part;
+                    musicInitialized = true;
+                }
+
+                Tone.Transport.start();
+                isMusicPlaying = true;
+                updateMusicButton();
+            } catch (e) {
+                console.warn("Autoplay prevented by browser:", e);
+                isMusicPlaying = false;
+                updateMusicButton();
+            }
+        }
+
+        function toggleMusic(event) {
+            if (event) event.stopPropagation();
+            if (!isMusicPlaying) {
+                startNewYearSong();
+            } else {
+                Tone.Transport.pause();
+                isMusicPlaying = false;
+                updateMusicButton();
+            }
+        }
+
+        
+        window.addEventListener('DOMContentLoaded', () => {
+            startNewYearSong();
+        });
+
+        function handleFirstInteraction() {
+            if (!isMusicPlaying && !musicInitialized) {
+                startNewYearSong();
+            }
+            document.removeEventListener('click', handleFirstInteraction);
+            document.removeEventListener('touchstart', handleFirstInteraction);
+        }
+        document.addEventListener('click', handleFirstInteraction);
+        document.addEventListener('touchstart', handleFirstInteraction);
+
+        function stopNewYearSong() {
+            if (isMusicPlaying && typeof Tone !== 'undefined') {
+                Tone.Transport.pause();
+                isMusicPlaying = false;
+                updateMusicButton();
+            }
+        }
+
+       
         async function playSound(type) {
             try {
                 if (typeof Tone === 'undefined') return;
@@ -282,6 +433,7 @@
         }
 
         function showChoices() {
+            stopNewYearSong();
             playSound('click');
             document.getElementById('step-1').classList.add('hidden');
             document.getElementById('step-2').classList.remove('hidden');
@@ -488,7 +640,6 @@
             const list = (type === 'yes') ? yesAnswers : noAnswers;
             const picked = list[Math.floor(Math.random() * list.length)];
 
-            // HTML string එක <br> වලින් title සහ text ලෙස වෙන් කරගැනීම
             const parts = picked.split('<br>');
             document.getElementById('result-title').innerHTML = parts[0] ? parts[0].trim() : '';
             document.getElementById('result-text').innerHTML = parts[1] ? parts[1].trim() : '';
